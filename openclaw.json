@@ -1,0 +1,43 @@
+{
+  "name": "google-calendar-morning-reminder",
+  "version": "1.0.0",
+  "description": "Check Google Calendar every morning and send a Telegram reminder for today's events where I am a participant.",
+  "agent_metadata": {
+    "agent_name": "Google Calendar Morning Reminder",
+    "agent_id": "google-calendar-morning-reminder",
+    "avatar": "\ud83d\udcc5",
+    "tone": "Helpful and concise",
+    "domain": "Productivity",
+    "primary_users": "Busy individuals who want a daily calendar digest",
+    "automation_type": "scheduled_notification",
+    "schedule_description": "Daily at 8:00 AM IST",
+    "cron_expression": "0 8 * * *"
+  },
+  "skills": [
+    "data-writer",
+    "result-query",
+    "google-calendar-fetcher",
+    "calendar-reminder-formatter",
+    "telegram-reminder-sender",
+    "github-action"
+  ],
+  "workflows": {
+    "main": "workflows/main.yaml"
+  },
+  "cron": {
+    "daily-morning-reminder": "cron/google-calendar-morning-reminder.json"
+  },
+  "env": {
+    "required": [
+      "PG_CONNECTION_STRING",
+      "ORG_ID",
+      "AGENT_ID",
+      "GOOGLE_CALENDAR_CLIENT_ID",
+      "GOOGLE_CALENDAR_CLIENT_SECRET",
+      "GOOGLE_CALENDAR_REFRESH_TOKEN",
+      "GITHUB_TOKEN",
+      "GITHUB_OWNER",
+      "AGENT_REPO_NAME"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "google-calendar-morning-reminder",
+  "enabled": true,
+  "schedule": {
+    "kind": "cron",
+    "expr": "0 8 * * *",
+    "tz": "Asia/Kolkata"
+  },
+  "sessionTarget": "isolated",
+  "wakeMode": "now",
+  "payload": {
+    "kind": "agentTurn",
+    "message": "Run the Google Calendar morning reminder workflow",
+    "timeoutSeconds": 600
+  }
+}

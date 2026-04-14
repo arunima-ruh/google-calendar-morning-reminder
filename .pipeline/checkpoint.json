@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "system_name": "google-calendar-morning-reminder",
+  "current_stage": "deploy",
+  "started_at": "2026-04-14T13:28:00Z",
+  "last_updated": "2026-04-14T13:34:30Z",
+  "stages": {
+    "build": {
+      "status": "complete",
+      "started_at": "2026-04-14T13:28:00Z",
+      "completed_at": "2026-04-14T13:30:30Z"
+    },
+    "test": {
+      "status": "complete",
+      "started_at": "2026-04-14T13:30:30Z",
+      "completed_at": "2026-04-14T13:34:30Z"
+    },
+    "deploy": {
+      "status": "in_progress",
+      "started_at": "2026-04-14T13:34:30Z",
+      "completed_at": null
+    }
+  }
+}

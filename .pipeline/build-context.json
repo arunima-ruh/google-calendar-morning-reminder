@@ -1,0 +1,111 @@
+{
+  "version": "1.0",
+  "system_name": "google-calendar-morning-reminder",
+  "created_at": "2026-04-14T13:28:00Z",
+  "references": {
+    "builder_instructions": "SOUL_BUILDER.md",
+    "tester_instructions": "SOUL_TESTER.md",
+    "deployer_instructions": "SOUL_DEPLOYER.md",
+    "generation_rules": "GENERATION_RULES.md",
+    "template_mapping": "TEMPLATE_MAPPING_GUIDE.md",
+    "response_contract": "RESPONSE_CONTRACT.md",
+    "pipeline_contract": "PIPELINE_CONTRACT.md",
+    "github_action_template": "templates/openclaw-native/github_action.py.template",
+    "github_action_skill": "templates/generated-system/skills/github-action/SKILL.md"
+  },
+  "skill_graph": {
+    "nodes": [
+      {
+        "skill_id": "data-writer",
+        "name": "Data Writer",
+        "description": "Handles all database operations safely through the bundled writer script",
+        "depends_on": [],
+        "source": "data_ingestion",
+        "native_tool": null,
+        "status": "always_included"
+      },
+      {
+        "skill_id": "google-calendar-fetcher",
+        "name": "Google Calendar Fetcher",
+        "description": "Fetches today's calendar events and filters for events where the user is a participant",
+        "depends_on": ["data-writer"],
+        "source": "custom",
+        "native_tool": null,
+        "status": "approved",
+        "requires_env": ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", "GOOGLE_CALENDAR_REFRESH_TOKEN", "PG_CONNECTION_STRING"],
+        "external_api": "Google Calendar API",
+        "db_write": {
+          "table": "result_daily_calendar_reminders",
+          "conflict": ["reminder_date"]
+        }
+      },
+      {
+        "skill_id": "calendar-reminder-formatter",
+        "name": "Calendar Reminder Formatter",
+        "description": "Formats today's matching calendar events into a concise morning reminder message and structured payload",
+        "depends_on": ["google-calendar-fetcher"],
+        "source": "custom",
+        "native_tool": null,
+        "status": "approved",
+        "db_write": {
+          "table": "result_daily_calendar_reminders",
+          "conflict": ["reminder_date"]
+        }
+      },
+      {
+        "skill_id": "telegram-reminder-sender",
+        "name": "Telegram Reminder Sender",
+        "description": "Sends the morning reminder to Telegram using the native message tool",
+        "depends_on": ["calendar-reminder-formatter"],
+        "source": "native_tool",
+        "native_tool": "message",
+        "status": "approved"
+      }
+    ],
+    "edges": [
+      { "from": "data-writer", "to": "google-calendar-fetcher", "data": "storage ready" },
+      { "from": "google-calendar-fetcher", "to": "calendar-reminder-formatter", "data": "today's matching events" },
+      { "from": "calendar-reminder-formatter", "to": "telegram-reminder-sender", "data": "formatted reminder" }
+    ]
+  },
+  "requirements": {
+    "summary": "Check Google Calendar every morning and send a Telegram reminder for today's events where I am a participant.",
+    "trigger": "Cron: 0 8 * * * IST",
+    "required_env_vars": ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", "GOOGLE_CALENDAR_REFRESH_TOKEN", "PG_CONNECTION_STRING"]
+  },
+  "approved_data_schema": {
+    "tables": [
+      {
+        "table_name": "result_daily_calendar_reminders",
+        "description": "Stores the daily reminder message and event summary for each run",
+        "write_mode": "upsert",
+        "columns": [
+          { "name": "reminder_date", "type": "string", "required": true, "description": "Date the reminder covers (YYYY-MM-DD)", "is_conflict_key": true, "max_length": 10 },
+          { "name": "timezone", "type": "string", "required": true, "description": "Timezone used for the reminder", "is_conflict_key": false, "max_length": 50 },
+          { "name": "reminder_time", "type": "string", "required": true, "description": "Scheduled reminder time", "is_conflict_key": false, "max_length": 20 },
+          { "name": "event_count", "type": "integer", "required": true, "description": "Number of calendar events included in the reminder", "is_conflict_key": false },
+          { "name": "reminder_text", "type": "text", "required": true, "description": "Rendered reminder message sent to Telegram", "is_conflict_key": false },
+          { "name": "events_json", "type": "jsonb", "required": true, "description": "Structured list of matching events", "is_conflict_key": false }
+        ],
+        "conflict_columns": ["reminder_date"],
+        "source_skill": "calendar-reminder-formatter"
+      }
+    ]
+  },
+  "agent_metadata": {
+    "agent_name": "Google Calendar Morning Reminder",
+    "agent_id": "google-calendar-morning-reminder",
+    "avatar": "📅",
+    "tone": "Helpful and concise",
+    "domain": "Productivity",
+    "primary_users": "Busy individuals who want a daily calendar digest",
+    "automation_type": "scheduled_notification",
+    "schedule_description": "Daily at 8:00 AM IST",
+    "cron_expression": "0 8 * * *"
+  },
+  "templates": {
+    "docs_dir": "templates/generated-system/docs/",
+    "required_docs": ["01_IDENTITY.md", "02_RULES.md", "03_SKILLS.md", "04_TRIGGERS.md", "05_ACCESS.md", "06_WORKFLOW.md", "07_REVIEW.md"],
+    "readme_template": "TEMPLATE_README.md"
+  }
+}

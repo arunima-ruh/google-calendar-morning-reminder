@@ -1,0 +1,53 @@
+version: "1.0"
+agent_id: "google-calendar-morning-reminder"
+
+tables:
+  result_daily_calendar_reminders:
+    description: "Stores the daily reminder message and event summary for each run"
+    writable: true
+    write_mode: upsert
+    columns:
+      id:
+        type: uuid
+        primary_key: true
+        auto_generate: true
+      run_id:
+        type: uuid
+        required: true
+        description: "Reference to the agent run"
+      reminder_date:
+        type: string
+        required: true
+        max_length: 10
+        description: "Date the reminder covers (YYYY-MM-DD)"
+      timezone:
+        type: string
+        required: true
+        max_length: 50
+        description: "Timezone used for the reminder"
+      reminder_time:
+        type: string
+        required: true
+        max_length: 20
+        description: "Scheduled reminder time"
+      event_count:
+        type: integer
+        required: true
+        description: "Number of calendar events included in the reminder"
+      reminder_text:
+        type: text
+        required: true
+        description: "Rendered reminder message sent to Telegram"
+      events_json:
+        type: jsonb
+        required: true
+        description: "Structured list of matching events"
+      computed_at:
+        type: datetime
+        required: false
+        auto_generate: true
+    conflict_columns:
+      - reminder_date
+    indexes:
+      - columns: [reminder_date]
+        name: idx_result_daily_calendar_reminders_reminder_date

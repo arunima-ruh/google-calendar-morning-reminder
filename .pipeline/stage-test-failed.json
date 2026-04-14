@@ -1,0 +1,13 @@
+{
+  "stage": "test",
+  "status": "failed",
+  "system_name": "google-calendar-morning-reminder",
+  "timestamp": "2026-04-14T13:31:32Z",
+  "result": {
+    "all_passed": false,
+    "phases": {
+      "phase_0_file_completeness": "fail"
+    }
+  },
+  "error": "Missing mandatory files"
+}

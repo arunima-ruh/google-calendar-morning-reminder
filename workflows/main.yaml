@@ -1,0 +1,22 @@
+version: 1
+name: google-calendar-morning-reminder
+steps:
+  - id: data-writer
+    type: skill
+    skill: data-writer
+  - id: google-calendar-fetcher
+    type: skill
+    skill: google-calendar-fetcher
+    depends_on: [data-writer]
+  - id: calendar-reminder-formatter
+    type: skill
+    skill: calendar-reminder-formatter
+    depends_on: [google-calendar-fetcher]
+  - id: telegram-reminder-sender
+    type: native-tool
+    tool: message
+    depends_on: [calendar-reminder-formatter]
+  - id: write_results
+    type: skill
+    skill: data-writer
+    depends_on: [calendar-reminder-formatter]

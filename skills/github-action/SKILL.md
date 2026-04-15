@@ -17,18 +17,38 @@ metadata:
 Syncs workspace changes to GitHub via feature branches and pull requests.
 This agent NEVER pushes to main directly — all changes go through PRs.
 
-## Status (check what would be synced)
+## Standard Workflow (ALWAYS follow this order)
+
+### 1. Check Status First (MANDATORY)
+
+Always run `status` before syncing to show what files changed:
 
 ```bash
 python3 scripts/github_action.py status
 ```
 
-## Sync Changes (create branch + commit + PR)
+This outputs JSON with:
+- List of modified/added/deleted files
+- File paths and change types (M/A/D/?)
+- Summary counts
+
+**Present this output to the user** before proceeding to step 2.
+
+### 2. Commit and Create PR
+
+After showing status and getting confirmation, sync the changes:
 
 ```bash
 python3 scripts/github_action.py commit-and-pr \
   --message "Description of changes" \
   --branch "fix/short-description"
+```
+
+## Quick Reference
+
+### Status Only
+```bash
+python3 scripts/github_action.py status
 ```
 
 ## Add More Commits (to existing feature branch)
@@ -46,8 +66,11 @@ python3 scripts/github_action.py info
 
 ## Rules
 
+- **ALWAYS run `status` first** and show the file list to the user before syncing
 - NEVER push to main — always use feature branches
 - NEVER force push — protect commit history
 - Developer merges PRs manually via GitHub UI
 - Use descriptive commit messages explaining what changed and why
-- Always run `status` first to show what would be committed
+- For user requests like "push to github" or "sync changes":
+  1. Run `status` and present the changed files
+  2. Then run `commit-and-pr` with appropriate message/branch

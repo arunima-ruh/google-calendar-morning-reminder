@@ -125,7 +125,8 @@ def cmd_provision():
 
         conflict = table_def.get("conflict_columns", [])
         if conflict:
-            cols_sql.append(f'UNIQUE ({", ".join(f"""\"{c}\"""" for c in conflict)})')
+            conflict_cols = ', '.join(f'"{c}"' for c in conflict)
+            cols_sql.append(f'UNIQUE ({conflict_cols})')
 
         ddl = f'CREATE TABLE IF NOT EXISTS "{SCHEMA_NAME}"."{table_name}" ({", ".join(cols_sql)})'
         cur.execute(ddl)

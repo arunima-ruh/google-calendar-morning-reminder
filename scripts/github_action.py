@@ -143,8 +143,37 @@ def cmd_status():
     }, indent=2))
 
 
+def _find_open_pr():
+    """Return the head branch name of the first open PR, or empty string if none.
+
+    Used to decide whether to stack a new commit onto an existing PR instead
+    of creating a second concurrent PR. Requires gh CLI.
+    """
+    try:
+        out = _run(
+            "gh pr list --state open --limit 1 --json number,headRefName,url",
+            check=False,
+        )
+        if not out:
+            return None
+        items = json.loads(out)
+        if not items:
+            return None
+        return items[0]  # { number, headRefName, url }
+    except (RuntimeError, json.JSONDecodeError):
+        return None
+
+
 def cmd_commit_and_pr(message, branch=None):
-    """Create feature branch, commit all changes, push, and create PR."""
+    """Commit all changes, push, and create or update a PR.
+
+    PR-aware behaviour:
+    - If an open PR already exists for this repo, STACK the new commit onto
+      that PR's branch instead of creating a second PR. This prevents
+      divergent branches and merge conflicts.
+    - If no PR is open, refresh local main, branch off it, commit, push,
+      and open a new PR.
+    """
     _ensure_git_repo()
     token, owner, repo = _load_env()
 
@@ -157,32 +186,57 @@ def cmd_commit_and_pr(message, branch=None):
         }, indent=2))
         return
 
-    # Generate branch name if not provided
-    if not branch:
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-        branch = f"fix/{timestamp}"
-
-    # Safety: ensure branch is not protected
-    _ensure_not_protected(branch)
-
-    # Ensure we're on main before branching (so the branch is based on main)
-    current = _get_current_branch()
-    if current != "main" and current != branch:
-        # If already on a non-main, non-target branch, go back to main first
-        _run("git stash", check=False)
-        _run("git checkout main", check=False)
-        _run("git stash pop", check=False)
-
     # Configure git
     _configure_identity()
     _configure_remote(token, owner, repo)
 
-    # Create and checkout feature branch
-    try:
-        _run(f"git checkout -b {branch}")
-    except RuntimeError:
-        # Branch might already exist
-        _run(f"git checkout {branch}")
+    # Detect an existing open PR before deciding which branch to use
+    open_pr = _find_open_pr()
+    stacked_onto_pr = False
+
+    if open_pr:
+        # Stack onto the existing PR's branch
+        branch = open_pr["headRefName"]
+        _ensure_not_protected(branch)
+        stacked_onto_pr = True
+
+        print(
+            f"Open PR #{open_pr.get('number')} detected — stacking commit on "
+            f"branch '{branch}' instead of creating a new PR.",
+            file=sys.stderr,
+        )
+
+        # Stash any working-tree uncommitted work, switch, then restore
+        _run("git stash --include-untracked", check=False)
+        _run(f"git fetch origin {branch}", check=False)
+        try:
+            _run(f"git checkout {branch}")
+        except RuntimeError:
+            _run(f"git checkout -t origin/{branch}")
+        _run(f"git pull --ff-only origin {branch}", check=False)
+        _run("git stash pop", check=False)
+
+    else:
+        # No PR in flight — refresh main and branch off it
+        if not branch:
+            timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            branch = f"fix/{timestamp}"
+        _ensure_not_protected(branch)
+
+        current = _get_current_branch()
+        if current != "main":
+            _run("git stash --include-untracked", check=False)
+            _run("git checkout main", check=False)
+            _run("git pull --ff-only origin main", check=False)
+            _run("git stash pop", check=False)
+        else:
+            _run("git pull --ff-only origin main", check=False)
+
+        # Create and checkout feature branch
+        try:
+            _run(f"git checkout -b {branch}")
+        except RuntimeError:
+            _run(f"git checkout {branch}")
 
     # Stage and commit
     _run("git add -A")
@@ -191,28 +245,36 @@ def cmd_commit_and_pr(message, branch=None):
     # Push to remote
     _run(f"git push -u origin {branch}", timeout=120)
 
-    # Create PR using gh CLI
+    # Create PR only when we're NOT stacking onto an existing one
     pr_url = ""
     pr_number = ""
-    try:
-        pr_output = _run(
-            f'gh pr create --base main --head {branch} '
-            f'--title "{message}" '
-            f'--body "Automated PR from agent runtime.\\n\\nChanges synced via github-action skill."',
-            timeout=30
-        )
-        # gh pr create outputs the PR URL
-        pr_url = pr_output.strip()
-        # Extract PR number from URL
-        if "/pull/" in pr_url:
-            pr_number = pr_url.split("/pull/")[-1]
-    except RuntimeError as e:
-        # gh might not be available — PR creation is best-effort
-        print(f"WARNING: Could not create PR via gh CLI: {e}", file=sys.stderr)
-        print("Changes were pushed to the branch. Create the PR manually on GitHub.", file=sys.stderr)
-        pr_url = f"https://github.com/{owner}/{repo}/compare/main...{branch}"
+
+    if stacked_onto_pr:
+        pr_url = open_pr.get("url", "")
+        pr_number = str(open_pr.get("number", ""))
+    else:
+        try:
+            pr_output = _run(
+                f'gh pr create --base main --head {branch} '
+                f'--title "{message}" '
+                f'--body "Automated PR from agent runtime.\\n\\nChanges synced via github-action skill."',
+                timeout=30
+            )
+            pr_url = pr_output.strip()
+            if "/pull/" in pr_url:
+                pr_number = pr_url.split("/pull/")[-1]
+        except RuntimeError as e:
+            print(f"WARNING: Could not create PR via gh CLI: {e}", file=sys.stderr)
+            print("Changes were pushed to the branch. Create the PR manually on GitHub.", file=sys.stderr)
+            pr_url = f"https://github.com/{owner}/{repo}/compare/main...{branch}"
 
     commit_sha = _run("git rev-parse HEAD")
+
+    message_line = (
+        f"Commit stacked onto existing PR #{pr_number} on branch '{branch}'."
+        if stacked_onto_pr else
+        f"Changes committed to branch '{branch}' and PR created."
+    )
 
     print(json.dumps({
         "status": "success",
@@ -220,7 +282,8 @@ def cmd_commit_and_pr(message, branch=None):
         "commit_sha": commit_sha,
         "pr_url": pr_url,
         "pr_number": pr_number,
-        "message": f"Changes committed to branch '{branch}' and PR created.",
+        "stacked_onto_existing_pr": stacked_onto_pr,
+        "message": message_line,
         "files_committed": len(status.split("\n")),
         "next_step": f"Review and merge the PR at: {pr_url}"
     }, indent=2))

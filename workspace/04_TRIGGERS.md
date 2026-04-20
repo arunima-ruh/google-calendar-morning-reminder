@@ -1,4 +1,4 @@
 # Triggers
 
 - Conversational: respond to user requests.
-- Scheduled: 0 8 * * * IST.
+- Scheduled: 0 10 * * * IST.
